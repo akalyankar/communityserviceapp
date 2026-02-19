@@ -5,6 +5,8 @@ const STORAGE_KEYS = {
   MEMBERS: 'skillsusa_members',
   CHAPTER_STATS: 'skillsusa_chapter_stats',
   CURRENT_USER: 'skillsusa_current_user',
+  EVENTS: 'skillsusa_events',
+  EVENT_SIGNUPS: 'skillsusa_event_signups',
 }
 
 // Initialize default chapter stats
@@ -23,6 +25,44 @@ const getMembers = () => {
 const getChapterStats = () => {
   const stored = localStorage.getItem(STORAGE_KEYS.CHAPTER_STATS)
   return stored ? JSON.parse(stored) : getDefaultStats()
+}
+
+// Initialize or get events from localStorage
+const getEvents = () => {
+  const stored = localStorage.getItem(STORAGE_KEYS.EVENTS)
+  if (stored) return JSON.parse(stored)
+  
+  // Default events - Food Drive for March 20, 2026
+  const defaultEvents = [
+    {
+      id: 'food-drive-2026',
+      title: 'Food Drive',
+      date: '2026-03-20',
+      description: 'Join us for our annual community food drive. Help collect and organize donations for local families in need.',
+      location: 'South Forsyth High School',
+      image: '/fooddrive.jpg',
+      maxVolunteers: 50,
+      created: new Date().toISOString(),
+    }
+  ]
+  localStorage.setItem(STORAGE_KEYS.EVENTS, JSON.stringify(defaultEvents))
+  return defaultEvents
+}
+
+// Initialize or get event signups from localStorage
+const getEventSignups = () => {
+  const stored = localStorage.getItem(STORAGE_KEYS.EVENT_SIGNUPS)
+  return stored ? JSON.parse(stored) : []
+}
+
+// Save events to localStorage
+const saveEvents = (events) => {
+  localStorage.setItem(STORAGE_KEYS.EVENTS, JSON.stringify(events))
+}
+
+// Save event signups to localStorage
+const saveEventSignups = (signups) => {
+  localStorage.setItem(STORAGE_KEYS.EVENT_SIGNUPS, JSON.stringify(signups))
 }
 
 // Save members to localStorage
@@ -55,6 +95,8 @@ function App() {
   const [currentUser, setCurrentUser] = useState(getCurrentUser())
   const [members, setMembers] = useState(getMembers())
   const [chapterStats, setChapterStats] = useState(getChapterStats())
+  const [events, setEvents] = useState(getEvents())
+  const [eventSignups, setEventSignups] = useState(getEventSignups())
   const [isAdmin, setIsAdmin] = useState(false)
   
   const [loginName, setLoginName] = useState('')
@@ -88,6 +130,22 @@ function App() {
   useEffect(() => {
     saveChapterStats(chapterStats)
   }, [chapterStats])
+
+  useEffect(() => {
+    saveEvents(events)
+  }, [events])
+
+  useEffect(() => {
+    saveEventSignups(eventSignups)
+  }, [eventSignups])
+
+  useEffect(() => {
+    saveEvents(events)
+  }, [events])
+
+  useEffect(() => {
+    saveEventSignups(eventSignups)
+  }, [eventSignups])
 
   const handleLogin = (e) => {
     e.preventDefault()
@@ -346,6 +404,72 @@ function App() {
     }
   }
 
+  // Handle event signup
+  const handleEventSignup = (eventId) => {
+    if (!currentUser) {
+      alert('Please login to sign up for events')
+      setCurrentView('login')
+      return
+    }
+
+    // Check if already signed up
+    const existingSignup = eventSignups.find(
+      s => s.eventId === eventId && s.studentId === currentUser.studentId
+    )
+
+    if (existingSignup) {
+      alert('You are already signed up for this event')
+      return
+    }
+
+    const event = events.find(e => e.id === eventId)
+    if (!event) return
+
+    // Check if event is full
+    const currentSignups = eventSignups.filter(s => s.eventId === eventId).length
+    if (currentSignups >= event.maxVolunteers) {
+      alert('This event is full')
+      return
+    }
+
+    const newSignup = {
+      id: Date.now(),
+      eventId: eventId,
+      studentId: currentUser.studentId,
+      name: currentUser.name,
+      signupDate: new Date().toISOString(),
+    }
+
+    setEventSignups([...eventSignups, newSignup])
+    alert(`Successfully signed up for ${event.title}!`)
+  }
+
+  // Handle event cancellation
+  const handleEventCancel = (eventId) => {
+    if (!currentUser) return
+
+    const updatedSignups = eventSignups.filter(
+      s => !(s.eventId === eventId && s.studentId === currentUser.studentId)
+    )
+    setEventSignups(updatedSignups)
+    
+    const event = events.find(e => e.id === eventId)
+    alert(`Cancelled signup for ${event?.title}`)
+  }
+
+  // Check if user is signed up for an event
+  const isSignedUp = (eventId) => {
+    if (!currentUser) return false
+    return eventSignups.some(
+      s => s.eventId === eventId && s.studentId === currentUser.studentId
+    )
+  }
+
+  // Get signup count for an event
+  const getEventSignupCount = (eventId) => {
+    return eventSignups.filter(s => s.eventId === eventId).length
+  }
+
   // Login Page
   if (currentView === 'login') {
     return (
@@ -385,6 +509,12 @@ function App() {
           </form>
           
           <div className="space-y-3">
+            <button
+              onClick={() => setCurrentView('events')}
+              className="w-full border-2 border-skillsusa-red text-skillsusa-red py-2 rounded font-medium hover:bg-skillsusa-red hover:text-white transition-colors"
+            >
+              View Events
+            </button>
             <button
               onClick={() => setCurrentView('impact')}
               className="w-full border-2 border-sf-blue text-sf-blue py-2 rounded font-medium hover:bg-sf-blue hover:text-white transition-colors"
@@ -427,6 +557,12 @@ function App() {
                 <h1 className="text-xl font-bold text-sf-blue">Service Tracker</h1>
               </div>
               <div className="flex gap-2">
+                <button
+                  onClick={() => setCurrentView('events')}
+                  className="px-4 py-2 text-sf-blue hover:bg-gray-50 rounded transition-colors"
+                >
+                  Events
+                </button>
                 <button
                   onClick={() => setCurrentView('impact')}
                   className="px-4 py-2 text-sf-blue hover:bg-gray-50 rounded transition-colors"
@@ -547,6 +683,12 @@ function App() {
                 {currentUser ? (
                   <>
                     <button
+                      onClick={() => setCurrentView('events')}
+                      className="px-4 py-2 text-sf-blue hover:bg-gray-50 rounded transition-colors"
+                    >
+                      Events
+                    </button>
+                    <button
                       onClick={() => setCurrentView('member')}
                       className="px-4 py-2 text-sf-blue hover:bg-gray-50 rounded transition-colors"
                     >
@@ -560,12 +702,20 @@ function App() {
                     </button>
                   </>
                 ) : (
-                  <button
-                    onClick={() => setCurrentView('login')}
-                    className="px-4 py-2 bg-sf-blue text-white rounded hover:bg-opacity-90 transition-colors"
-                  >
-                    Login
-                  </button>
+                  <>
+                    <button
+                      onClick={() => setCurrentView('events')}
+                      className="px-4 py-2 text-sf-blue hover:bg-gray-50 rounded transition-colors"
+                    >
+                      Events
+                    </button>
+                    <button
+                      onClick={() => setCurrentView('login')}
+                      className="px-4 py-2 bg-sf-blue text-white rounded hover:bg-opacity-90 transition-colors"
+                    >
+                      Login
+                    </button>
+                  </>
                 )}
               </div>
             </div>
@@ -623,6 +773,156 @@ function App() {
                   })
               )}
             </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // Events View
+  if (currentView === 'events') {
+    return (
+      <div className="min-h-screen bg-white">
+        <header className="border-b border-sf-gray">
+          <div className="container mx-auto px-4 py-4">
+            <div className="flex justify-between items-center">
+              <div className="flex items-center gap-3">
+                <img src="/southforsythlogo.jpg" alt="SFHS" className="h-10 object-contain" />
+                <h1 className="text-xl font-bold text-sf-blue">Upcoming Events</h1>
+              </div>
+              <div className="flex gap-2">
+                {currentUser ? (
+                  <>
+                    <button
+                      onClick={() => setCurrentView('member')}
+                      className="px-4 py-2 text-sf-blue hover:bg-gray-50 rounded transition-colors"
+                    >
+                      Profile
+                    </button>
+                    <button
+                      onClick={() => setCurrentView('impact')}
+                      className="px-4 py-2 text-sf-blue hover:bg-gray-50 rounded transition-colors"
+                    >
+                      Impact
+                    </button>
+                    <button
+                      onClick={handleLogout}
+                      className="px-4 py-2 bg-sf-blue text-white rounded hover:bg-opacity-90 transition-colors"
+                    >
+                      Logout
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      onClick={() => setCurrentView('impact')}
+                      className="px-4 py-2 text-sf-blue hover:bg-gray-50 rounded transition-colors"
+                    >
+                      Impact
+                    </button>
+                    <button
+                      onClick={() => setCurrentView('login')}
+                      className="px-4 py-2 bg-sf-blue text-white rounded hover:bg-opacity-90 transition-colors"
+                    >
+                      Login
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <div className="container mx-auto px-4 py-8 max-w-4xl">
+          <div className="space-y-6">
+            {events.length === 0 ? (
+              <div className="text-center py-12">
+                <p className="text-sf-gray">No upcoming events.</p>
+              </div>
+            ) : (
+              events.map((event) => {
+                const signupCount = getEventSignupCount(event.id)
+                const signedUp = isSignedUp(event.id)
+                const isFull = signupCount >= event.maxVolunteers
+                
+                return (
+                  <div key={event.id} className="border border-sf-gray rounded-lg overflow-hidden">
+                    {event.image && (
+                      <img 
+                        src={event.image} 
+                        alt={event.title}
+                        className="w-full h-48 object-cover"
+                      />
+                    )}
+                    <div className="p-6">
+                      <div className="flex justify-between items-start mb-3">
+                        <div>
+                          <h2 className="text-2xl font-bold text-sf-blue mb-1">{event.title}</h2>
+                          <p className="text-sf-gray text-sm">
+                            {new Date(event.date).toLocaleDateString('en-US', { 
+                              weekday: 'long', 
+                              year: 'numeric', 
+                              month: 'long', 
+                              day: 'numeric' 
+                            })}
+                          </p>
+                          {event.location && (
+                            <p className="text-sf-gray text-sm">📍 {event.location}</p>
+                          )}
+                        </div>
+                        <div className="text-right">
+                          <p className="text-sm text-sf-gray">Volunteers</p>
+                          <p className="text-lg font-bold text-skillsusa-red">
+                            {signupCount} / {event.maxVolunteers}
+                          </p>
+                        </div>
+                      </div>
+                      
+                      {event.description && (
+                        <p className="text-sf-black mb-4">{event.description}</p>
+                      )}
+                      
+                      <div className="flex gap-2">
+                        {currentUser ? (
+                          signedUp ? (
+                            <>
+                              <button
+                                onClick={() => handleEventCancel(event.id)}
+                                className="px-4 py-2 bg-gray-200 text-sf-black rounded hover:bg-gray-300 transition-colors"
+                              >
+                                Cancel Signup
+                              </button>
+                              <span className="px-4 py-2 bg-skillsusa-red bg-opacity-10 text-skillsusa-red rounded">
+                                ✓ Signed Up
+                              </span>
+                            </>
+                          ) : (
+                            <button
+                              onClick={() => handleEventSignup(event.id)}
+                              disabled={isFull}
+                              className={`px-4 py-2 rounded transition-colors ${
+                                isFull
+                                  ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                                  : 'bg-skillsusa-red text-white hover:bg-opacity-90'
+                              }`}
+                            >
+                              {isFull ? 'Event Full' : 'Sign Up'}
+                            </button>
+                          )
+                        ) : (
+                          <button
+                            onClick={() => setCurrentView('login')}
+                            className="px-4 py-2 bg-skillsusa-red text-white rounded hover:bg-opacity-90 transition-colors"
+                          >
+                            Login to Sign Up
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )
+              })
+            )}
           </div>
         </div>
       </div>
